@@ -197,8 +197,8 @@ button { font-family: inherit; cursor: pointer; }
 .wheel-mini .wheel-arrow { font-size: 10.5px; }
 .wheel-mini .wheel-note { font-size: 11px; }
 
-.lanes { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; flex: 1; min-height: 0; }
-.lane { border-radius: 14px; padding: 7px 10px 8px; display: flex; flex-direction: column;
+.lanes { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr) minmax(0,1fr); gap: 16px; flex: 1; min-height: 0; min-width: 0; }
+.lane { min-width: 0; overflow: hidden; border-radius: 14px; padding: 7px 10px 8px; display: flex; flex-direction: column;
   background: linear-gradient(180deg, rgba(60,38,16,.55), rgba(24,15,7,.75));
   border: 1.5px solid rgba(201,151,63,.4); transition: box-shadow .15s, border-color .15s; position: relative; }
 .lane.targetable { cursor: pointer; border-color: #ffe2a0;
