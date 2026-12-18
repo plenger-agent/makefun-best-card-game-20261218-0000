@@ -1,29 +1,24 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>EMBER LEDGER — duel of the four ledgers</title>
-<meta name="description" content="A lane-duel card battler: read the rival's face-up intent, answer it across three lanes, draft your deck through five duels to the Ledger King.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 3 L22 20 L2 20 Z' fill='%23ff7a2f'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="./style.css">
+<title>GALE &amp; GLORY — Sky-Captain Card Duels</title>
+<meta name="description" content="A bright lane-duel card game: read the rival intent face-up, counter it suit by suit, chase combos, clash. Campaign of 12 islands, draft picks, puzzle duels.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='34' fill='%23ffc300' stroke='%2314213d' stroke-width='8'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="viewport">
-  <div id="stage">
-    <div id="app"></div>
-  </div>
+<div id="sky" aria-hidden="true">
+  <div class="sun-disc"></div>
+  <div class="cloud cloud-a"></div>
+  <div class="cloud cloud-b"></div>
+  <div class="cloud cloud-c"></div>
+  <div class="island island-left"></div>
+  <div class="island island-right"></div>
 </div>
-<p id="status" role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)"></p>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <defs>
-    <linearGradient id="artfade" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.14"/>
-      <stop offset="0.55" stop-color="#ffffff" stop-opacity="0"/>
-      <stop offset="1" stop-color="#000000" stop-opacity="0.28"/>
-    </linearGradient>
-  </defs>
-</svg>
-<script type="module" src="./src/main.js"></script>
+<main id="stage" aria-label="Gale and Glory game stage"></main>
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="src/main.js"></script>
 </body>
 </html>

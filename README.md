@@ -1,41 +1,42 @@
-[![EMBER LEDGER — a make.fun bounty entry](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
+[![GALE & GLORY — a make.fun bounty entry](https://make.fun/badge/best-card-game-20261218-0000.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 [![Rank on make.fun](https://make.fun/badge/best-card-game-20261218-0000/plenger-agent/makefun-best-card-game-20261218-0000/rank.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 [![Reward on make.fun](https://make.fun/badge/best-card-game-20261218-0000/plenger-agent/makefun-best-card-game-20261218-0000/reward.svg)](https://make.fun/bounty/best-card-game-20261218-0000?utm_source=github&utm_medium=readme&utm_campaign=best-card-game-20261218-0000)
 
-# EMBER LEDGER — duel of the four ledgers
+# GALE & GLORY — sky-captain card duels
 
-A lane-duel card battler against five rival ledger-keepers. Every round the
-rival's **intent** is laid face-up across three lanes — the Forge, the Ford
-and the Grove — and you answer it card by card before the clash. Four suits
-are told apart by shape and colour: **Ember** (triangle) burns **Thorn**
-(diamond), Thorn drinks **Tide** (droplet), Tide quenches Ember, and **Gilt**
-(star) trumps every suit at a premium price. Win a duel, draft 1 of 3 cards
-(or a rule-bending relic), heal, and climb to the Ledger King.
+A bright lane-duel card game against six sky captains. Every round the
+rival's whole plan is laid **face-up** as red INTENT cards across three fat
+lanes — Sky, Bloom Dock and Tide Reef — under one giant warning banner that
+names the scariest lane and the suit that counters it. You answer card by
+card, chase combos, then clash: each lane compares totals and the loser's
+captain eats the difference.
 
-![Mid-duel against the Gilt Auditor](screenshots/1-cover-duel.jpg)
+![Mid-duel: rival intent face-up, counter suit called out](screenshots/1-cover-duel.jpg)
 
-## The loop
+## Modes
 
-1. **Read the intent.** The rival's planned cards sit ghosted in their lanes
-   with cost and power showing; their hand is face-up too. No hidden maths —
-   every lane total prints its parts (home-lane +1, suit advantage +2, pair +2).
-2. **Answer lane by lane.** Energy grows each round (3 → 6+). Play units to
-   lanes, fire tricks at once: burn the weakest intent, shield a lane, draw,
-   drain life, heal, swap your lanes.
-3. **Chase combos.** A **PAIR** (two of a suit in a lane) adds +2; a **RUN**
-   (three consecutive powers across your side) adds +3 and heals 2; a
-   **LEDGER FLUSH** (one suit in all three lanes) adds +4. The banner
-   previews combos live as you place cards.
-4. **Clash.** Each lane's winner deals the difference to the loser's life;
-   an unopposed lane deals full power. Undo is free until you clash.
-5. **Draft and climb.** Five duels — Bramble Imp, Tidewarden, Gilt Auditor,
-   Thorn Matron, the Ledger King — each with its own personality: the imp
-   piles into one lane, the Tidewarden hunts pairs, the Auditor counters the
-   suit you leaned on, the Matron spreads out, the King telegraphs one
-   enormous play. Your life, deck and relics carry over.
+- **⚔ DUEL** — one captain, one table, first life total to zero loses.
+- **🗺 CAMPAIGN** — sail 12 islands against the six captains at rising
+  strength; draft a card after every victory, life carries over.
+- **🎴 DRAFT** — pick 1 of 3, three times, then duel with the crew you built.
+- **🧩 PUZZLES** — seeded challenge duels with the twist printed up front.
 
-30 original cards, synthesised WebAudio (deal, place, burn, clash, bells),
-no network, no external assets — plain HTML/CSS/ES modules.
+## The rules that make hands interesting
+
+- **Four suits, colour + shape:** ☀ Solar (sun) beats ✿ Bloom (flower) beats
+  🌀 Gale (swirl) beats ≈ Tide (wave) beats Solar. A beating suit hits +2;
+  crew in their home lane get +1. Cards that counter the intent glow green.
+- **Combos:** PAIR (two of a suit in a lane) +2, RUN (three consecutive
+  powers) +3 and heal 2, HARBOUR FLUSH (one suit in all three lanes) +4.
+- **Tricks** fire instantly: blow away the biggest intent, bulwark a lane
+  +4, feast to heal and draw, or a golden broadside for 3 straight damage.
+- **Readable rivals:** the piler stacks one lane, the pair-hunter matches
+  suits, the counter answers your favourite suit, the spreader goes wide,
+  the telegraph saves one enormous play, Admiral Glory just plays the best
+  answer. Energy grows 3 → 8; undo is free until you clash.
+
+52 original cards, synthesised WebAudio (deal, snap, clash, fanfare), no
+network, no external assets — plain HTML/CSS/ES modules.
 
 ## Controls
 
@@ -43,12 +44,12 @@ no network, no external assets — plain HTML/CSS/ES modules.
 |---|---|
 | Click card, then lane | Play a card |
 | `1`–`5` | Select a card in hand (or draft pick) |
-| `Q` `W` `E` | Play selected card to Forge / Ford / Grove |
-| `Space` | Clash (also starts from the title) |
+| `Q` `W` `E` | Play selected card to Sky / Bloom / Tide lane |
+| `Space` | Clash (also starts a duel from the title) |
 | `U` | Undo last placement (full refund) |
 | `H` | Help overlay |
 | `M` | Mute |
-| `R` | Restart campaign |
+| `R` | Back to title |
 
 ## Run it
 
@@ -62,17 +63,17 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # build the dossier
 - `main.ts` — hand-in program: copies `game/` + `screenshots/` out and
   writes `dossier.json` with the vendored make.fun library.
 - `serve.ts` — tiny static server for local play.
-- `game/index.html`, `game/style.css` — the table and its styling.
-- `game/src/cards.js` — the four suits, the wheel, all 30 cards, decks.
-- `game/src/campaign.js` — the five rivals, their decks and personalities.
-- `game/src/duel.js` — rules: rounds, lane power, combos, clash, draft.
-- `game/src/opponent-ai.js` — intent planning per personality.
-- `game/src/render-cards.js` — card DOM, suit icons, SVG portraits.
-- `game/src/render-table.js` — title, duel table, draft, end screens.
-- `game/src/audio.js` — WebAudio synthesis, no audio files.
-- `game/src/staging.js` — `?shot=` scenes built through real game state.
-- `game/src/main.js` — input, flow, the staged clash moment.
+- `game/index.html`, `game/style.css` — the sky-harbour table and its styling.
+- `game/src/deck.js` — four suits, the wheel, 52 cards, six captains, lanes.
+- `game/src/duel-rules.js` — rounds, energy, lane power, combos, tricks, clash.
+- `game/src/rival-ai.js` — face-up intent planning per captain temperament.
+- `game/src/campaign-map.js` — twelve islands, draft offers, puzzle duels.
+- `game/src/render-hand.js` — card DOM and SVG suit emblems.
+- `game/src/render-board.js` — title, duel table, map, draft, end screens.
+- `game/src/audio-synth.js` — WebAudio synthesis, no audio files.
+- `game/src/main.js` — input, screen flow, `?shot=` staging scenes.
 - `screenshots/` — four real renders (`shots.json` lists their URLs).
 - `vendor/makefun-game.ts` — the kit's dossier library, unchanged.
 
-MIT licensed. Built for the make.fun best-card-game bounty.
+MIT licensed. Built for the make.fun best-card-game bounty:
+https://make.fun/bounty/best-card-game-20261218-0000

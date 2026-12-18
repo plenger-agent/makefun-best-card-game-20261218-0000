@@ -1,19 +1,18 @@
-// serve.ts — a pocket static server for game/, so the entry can be played
-// locally exactly as the judge's browser will load it: `node serve.ts`
-// then http://localhost:8080 (add --port N to move it). Standard library
-// only; refuses anything outside game/; no caching, so edits show at once.
-
+// serve.ts — tiny static server for local play (Node 22, standard library).
+// `node serve.ts [--port N]` serves game/ at http://localhost:8080 and
+// refuses anything that tries to climb outside game/.
 import { createReadStream, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const root = resolve(fileURLToPath(new URL('./game', import.meta.url)));
+const gameRoot = resolve(fileURLToPath(new URL('./game', import.meta.url)));
 const args = process.argv.slice(2);
 const portFlag = args.indexOf('--port');
-const port = portFlag === -1 ? 8080 : Number(args[portFlag + 1]) || 8080;
+const parsedPort = portFlag === -1 ? 8080 : Number(args[portFlag + 1]);
+const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536 ? parsedPort : 8080;
 
-const MIME: Record<string, string> = {
+const MIME_TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
@@ -24,6 +23,7 @@ const MIME: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.svg': 'image/svg+xml',
   '.ico': 'image/x-icon',
+  '.txt': 'text/plain; charset=utf-8',
 };
 
 createServer((request, response) => {
@@ -36,14 +36,14 @@ createServer((request, response) => {
     return;
   }
   if (pathname.endsWith('/')) pathname += 'index.html';
-  const file = resolve(join(root, normalize(pathname)));
-  if (file !== root && !file.startsWith(root + sep)) {
+  const filePath = resolve(join(gameRoot, normalize(pathname)));
+  if (filePath !== gameRoot && !filePath.startsWith(gameRoot + sep)) {
     response.writeHead(403).end('forbidden');
     return;
   }
   let size: number;
   try {
-    const stats = statSync(file);
+    const stats = statSync(filePath);
     if (!stats.isFile()) throw new Error('not a file');
     size = stats.size;
   } catch {
@@ -51,11 +51,11 @@ createServer((request, response) => {
     return;
   }
   response.writeHead(200, {
-    'content-type': MIME[extname(file).toLowerCase()] ?? 'application/octet-stream',
+    'content-type': MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
     'content-length': size,
     'cache-control': 'no-store',
   });
-  createReadStream(file).pipe(response);
+  createReadStream(filePath).pipe(response);
 }).listen(port, '127.0.0.1', () => {
-  console.log(`EMBER LEDGER is on the table at http://localhost:${port}`);
+  console.log(`GALE & GLORY is on http://localhost:${port}`);
 });
