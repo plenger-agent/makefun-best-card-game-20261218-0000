@@ -1,5 +1,5 @@
-// serve.ts — tiny static server so the game can be played locally.
-// Usage: node serve.ts [port]   (default 8080, serves game/)
+// serve.ts — tiny static server so the Abyssal Court can be played
+// locally. Usage: node serve.ts [port]   (default 8080, serves game/)
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, join, normalize } from "node:path";
@@ -30,4 +30,4 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(404).end("not found");
   }
-}).listen(port, () => console.log(`GALE & GLORY at http://localhost:${port}`));
+}).listen(port, () => console.log(`ABYSSAL COURT at http://localhost:${port}`));

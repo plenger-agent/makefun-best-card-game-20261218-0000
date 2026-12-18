@@ -1,242 +1,235 @@
-// main.js — screen flow, mouse + keyboard input, and ?shot= staging scenes
-// used to take the entry's screenshots from the game's own code.
-import { CAPTAINS } from "./deck.js";
-import { clash, drawCards, newDuel, playCrew, playTrick, undoLast } from "./duel-rules.js";
-import { planIntent } from "./rival-ai.js";
-import { ISLANDS, PUZZLES, draftOffers } from "./campaign-map.js";
-import { draftHtml, duelHtml, endHtml, helpHtml, mapHtml, puzzlesHtml, titleHtml } from "./render-board.js";
-import { sfx } from "./audio-synth.js";
+// main.js — boot, screen routing, mouse and keyboard. The game is a
+// small state machine: title → (duel | campaign | draft | puzzles) →
+// table → victory draft or defeat → deeper, or back to the title.
+// Screenshots stage themselves from ?shot= scenes in staging.js.
 
-const root = document.getElementById("app");
+import { cardById, draftPool } from "./deck-of-the-deep.js";
+import { COURTS, PUZZLES, RELICS } from "./campaign-courts.js";
+import { clash, newDuel, playCard, seededRng, undoPlacement } from "./duel-engine.js";
+import { renderDuelTable } from "./render-table.js";
+import {
+  renderCampaignWonScreen, renderDefeatScreen, renderDraftScreen,
+  renderPuzzleScreen, renderTitleScreen, renderVictoryScreen,
+} from "./render-screens.js";
+import { stageCoverDuel, stageDefeat, stageVictory } from "./staging.js";
+import {
+  isMuted, playClash, playDeal, playDefeat, playPlace, playTrick,
+  playVictory, startDeepDrone, toggleMute,
+} from "./sound-forge.js";
+
+const app = document.getElementById("app");
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get("seed") || 7);
 
-const ui = { screen: "title", selectedId: null, message: "", help: false, modeLabel: "DUEL", nextAction: null, nextLabel: "", campaignNote: "" };
-let duel = null;
-let campaign = null;   // { island, life, extraCards }
-let draft = null;      // { picksLeft, chosen, after }
-let lastStart = null;  // how to rematch the current duel
+const ui = {
+  screen: "title", help: false, muted: false, clashing: false,
+  draftPicks: [], draftRelic: null, draftTitle: "", draftHeading: "",
+  draftNote: "", courtIndex: -1,
+};
+let state = null;
+let run = null; // { mode, courtIndex, playerLife, relics, bonusCards, draftLeft }
 
 function render() {
-  let html = "";
-  if (ui.screen === "title") html = titleHtml();
-  else if (ui.screen === "duel") html = duelHtml(duel, ui);
-  else if (ui.screen === "map") html = mapHtml(campaign);
-  else if (ui.screen === "draft") html = draftHtml(draft.offers, draft.total - draft.picksLeft + 1, draft.total, draft.heading);
-  else if (ui.screen === "puzzles") html = puzzlesHtml();
-  else if (ui.screen === "end") html = endHtml(duel, ui);
-  root.innerHTML = html + (ui.help ? helpHtml() : "");
+  if (ui.screen === "title") app.innerHTML = renderTitleScreen(ui);
+  else if (ui.screen === "table") app.innerHTML = renderDuelTable(state, ui);
+  else if (ui.screen === "draft") app.innerHTML = renderDraftScreen(ui);
+  else if (ui.screen === "puzzles") app.innerHTML = renderPuzzleScreen();
+  else if (ui.screen === "victory") app.innerHTML = renderVictoryScreen(state, ui);
+  else if (ui.screen === "defeat") app.innerHTML = renderDefeatScreen(state);
+  else if (ui.screen === "campaign-won") app.innerHTML = renderCampaignWonScreen(state);
 }
 
-function toast(message) {
-  ui.message = message;
-  render();
-  clearTimeout(toast.timer);
-  toast.timer = setTimeout(() => { ui.message = ""; if (ui.screen === "duel") render(); }, 2600);
-}
-
-function beginDuel(opts, modeLabel, afterEnd) {
-  duel = newDuel(opts);
-  lastStart = { opts, modeLabel, afterEnd };
-  ui.screen = "duel";
-  ui.selectedId = null;
-  ui.modeLabel = modeLabel;
-  ui.nextAction = null;
-  ui.campaignNote = "";
-  sfx.deal();
+function startDuel(mode, courtIndex, playerLife) {
+  state = newDuel({
+    mode, courtIndex, seed: seed + courtIndex * 17 + (run?.bonusCards.length || 0),
+    playerLife, relics: run?.relics || [], bonusCards: run?.bonusCards || [],
+  });
+  ui.courtIndex = courtIndex;
+  ui.screen = "table";
+  ui.help = false;
+  playDeal();
   render();
 }
 
-function finishDuel() {
-  ui.screen = "end";
-  if (duel.over === "victory") sfx.fanfare(); else sfx.dirge();
-  if (lastStart?.afterEnd) lastStart.afterEnd(duel);
+function startMode(mode) {
+  startDeepDrone();
+  if (mode === "puzzles") { ui.screen = "puzzles"; render(); return; }
+  run = { mode, courtIndex: mode === "duel" ? 2 : 0, playerLife: 20, relics: [], bonusCards: [], draftLeft: 3 };
+  if (mode === "draft") { openDraftPick(); return; }
+  startDuel(mode, run.courtIndex, run.playerLife);
+}
+
+function openDraftPick() {
+  const rng = seededRng(seed * 31 + run.draftLeft * 101 + run.bonusCards.length);
+  ui.draftPicks = draftPool(rng, 3);
+  ui.draftRelic = null;
+  ui.draftTitle = `DRAFT MODE · PICK ${4 - run.draftLeft} OF 3`;
+  ui.draftHeading = "BUILD YOUR CREW";
+  ui.draftNote = "Pick 1 of 3, three times, then duel the Pearl Auditor with the crew you built.";
+  ui.screen = "draft";
+  render();
+}
+
+function takeDraftPick(index) {
+  if (ui.screen === "draft") {
+    const card = ui.draftPicks[index];
+    if (!card) return;
+    run.bonusCards.push(card.id);
+    run.draftLeft -= 1;
+    playPlace(false);
+    if (run.draftLeft > 0) openDraftPick();
+    else startDuel("draft", 2, 20);
+    return;
+  }
+  if (ui.screen === "victory") {
+    if (index === "relic" && ui.draftRelic) run.relics.push(ui.draftRelic.id);
+    else if (ui.draftPicks[index]) run.bonusCards.push(ui.draftPicks[index].id);
+    else return;
+    playPlace(true);
+    const nextCourt = state.courtIndex + 1;
+    if (run.mode === "campaign" && nextCourt >= COURTS.length) {
+      ui.screen = "campaign-won";
+      render();
+      return;
+    }
+    run.courtIndex = Math.min(nextCourt, COURTS.length - 1);
+    run.playerLife = Math.min(20, state.playerLife + 4);
+    startDuel(run.mode, run.courtIndex, run.playerLife);
+  }
+}
+
+function afterClash() {
+  ui.clashing = false;
+  if (state.phase === "won") {
+    playVictory();
+    const rng = seededRng(seed * 53 + state.courtIndex * 211 + state.score);
+    ui.draftPicks = draftPool(rng, 3);
+    const unheld = RELICS.filter((r) => !run.relics.includes(r.id));
+    ui.draftRelic = unheld.length && state.courtIndex % 2 === 1
+      ? unheld[Math.floor(rng() * unheld.length)] : null;
+    ui.screen = "victory";
+  } else if (state.phase === "lost") {
+    playDefeat();
+    ui.screen = "defeat";
+  }
   render();
 }
 
 function doClash() {
-  if (ui.screen !== "duel" || duel.over) return;
-  const result = clash(duel);
-  ui.selectedId = null;
-  sfx.clash();
-  if (result.toPlayer > result.toRival) setTimeout(() => sfx.hurt(), 180);
-  if (duel.over) finishDuel();
-  else { sfx.deal(); render(); }
-}
-
-function pickCard(cardId) {
-  const card = duel.hand.find((c) => c.id === cardId);
-  if (!card) return;
-  if (card.kind === "trick") {
-    const err = playTrick(duel, cardId);
-    if (err) return toast(err);
-    sfx.trick();
-    ui.selectedId = null;
-    if (duel.over) return finishDuel();
-    return render();
-  }
-  ui.selectedId = ui.selectedId === cardId ? null : cardId;
+  if (ui.screen !== "table" || ui.clashing) return;
+  const report = clash(state);
+  if (!report) return;
+  ui.clashing = true;
+  playClash(report.dealt, report.taken);
   render();
+  setTimeout(afterClash, 720);
 }
 
-function playToLane(laneIndex) {
-  if (!ui.selectedId) return toast("Pick a card from your hand first.");
-  const err = playCrew(duel, ui.selectedId, laneIndex);
-  if (err) return toast(err);
-  sfx.snap();
-  ui.selectedId = null;
-  render();
-}
-
-// ---- mode starters -------------------------------------------------------
-function startQuickDuel() {
-  const captain = CAPTAINS[Math.floor(Math.random() * CAPTAINS.length)];
-  beginDuel({ captain, seed: Math.floor(Math.random() * 1e9) }, "⚔ DUEL");
-}
-function startCampaign() {
-  campaign = { island: 0, life: 24, extraCards: [] };
-  ui.screen = "map";
-  render();
-}
-function sailTo(islandIndex) {
-  const isle = ISLANDS[islandIndex];
-  beginDuel(
-    { captain: isle.captain, seed: isle.seed, playerLife: campaign.life, extraCards: campaign.extraCards, strength: isle.strength },
-    `🗺 ISLAND ${islandIndex + 1}/12`,
-    (finished) => {
-      if (finished.over === "victory") {
-        campaign.life = Math.min(30, finished.playerLife + 4);
-        campaign.island = islandIndex + 1;
-        if (campaign.island >= ISLANDS.length) {
-          ui.campaignNote = "🏆 All twelve islands conquered — Admiral of the whole sky-harbour!";
-          ui.nextAction = "campaign"; ui.nextLabel = "🗺 Sail again";
-        } else {
-          ui.campaignNote = `Island conquered! +4 life (now ❤ ${campaign.life}), then draft a card.`;
-          ui.nextAction = "campaign-draft"; ui.nextLabel = "🎴 Draft & sail on";
-        }
-      } else {
-        ui.campaignNote = `The voyage ends at ${isle.name}.`;
-        ui.nextAction = "campaign"; ui.nextLabel = "🗺 New voyage";
-      }
-    },
-  );
-}
-function startDraft(heading, total, after) {
-  draft = { heading, total, picksLeft: total, chosen: [], offers: draftOffers(seed + total * 31 + Math.floor(Math.random() * 999)), after };
-  ui.screen = "draft";
-  render();
-}
-function chooseDraft(index) {
-  const card = draft.offers[index];
-  if (!card) return;
-  draft.chosen.push(card.name);
-  draft.picksLeft -= 1;
-  sfx.snap();
-  if (draft.picksLeft > 0) {
-    draft.offers = draftOffers(seed + draft.chosen.length * 977 + Math.floor(Math.random() * 999));
-    return render();
-  }
-  const { chosen, after } = draft;
-  draft = null;
-  after(chosen);
-}
-
-// ---- input ---------------------------------------------------------------
-root.addEventListener("click", (event) => {
-  const actionEl = event.target.closest("[data-action]");
-  const cardEl = event.target.closest("[data-card-id]");
-  const laneEl = event.target.closest("[data-lane]");
-  if (ui.help) { ui.help = false; return render(); }
-  if (actionEl) {
-    const action = actionEl.dataset.action;
-    if (action === "duel") return startQuickDuel();
-    if (action === "campaign") return startCampaign();
-    if (action === "sail") return sailTo(Number(actionEl.dataset.island));
-    if (action === "campaign-draft") {
-      return startDraft("Victory draft — grow your crew", 1, (chosen) => {
-        campaign.extraCards.push(...chosen);
-        ui.screen = "map"; render();
-      });
-    }
-    if (action === "draft") {
-      return startDraft("Draft your crew", 3, (chosen) => {
-        const captain = CAPTAINS[2 + Math.floor(Math.random() * 4)];
-        beginDuel({ captain, seed: Math.floor(Math.random() * 1e9), extraCards: chosen }, "🎴 DRAFT DUEL");
-      });
-    }
-    if (action === "puzzles") { ui.screen = "puzzles"; return render(); }
-    if (action === "puzzle") {
-      const p = PUZZLES[Number(actionEl.dataset.puzzle)];
-      return beginDuel({ captain: p.captain, seed: p.seed, playerLife: p.playerLife, twist: p.twist }, `🧩 ${p.name}`);
-    }
-    if (action === "clash") return doClash();
-    if (action === "undo") {
-      const err = undoLast(duel);
-      return err ? toast(err) : render();
-    }
-    if (action === "rematch" && lastStart) return beginDuel(lastStart.opts, lastStart.modeLabel, lastStart.afterEnd);
-    if (action === "title") { ui.screen = "title"; return render(); }
-  }
-  if (ui.screen === "draft" && cardEl) {
-    const index = draft.offers.findIndex((c) => c.id === Number(cardEl.dataset.cardId));
-    if (index >= 0) return chooseDraft(index);
-  }
-  if (ui.screen === "duel") {
-    if (cardEl && duel.hand.some((c) => c.id === Number(cardEl.dataset.cardId))) {
-      return pickCard(Number(cardEl.dataset.cardId));
-    }
-    if (laneEl) return playToLane(Number(laneEl.dataset.lane));
-  }
-});
-
-window.addEventListener("keydown", (event) => {
-  const key = event.key.toLowerCase();
-  if (key === "h") { ui.help = !ui.help; return render(); }
-  if (key === "m") { toast(sfx.toggleMute() ? "🔇 Muted" : "🔊 Sound on"); return; }
-  if (key === "r" && ui.screen !== "title") { ui.screen = "title"; return render(); }
-  if (ui.screen === "title" && key === " ") { event.preventDefault(); return startQuickDuel(); }
-  if (ui.screen === "draft" && ["1", "2", "3"].includes(key)) return chooseDraft(Number(key) - 1);
-  if (ui.screen !== "duel") return;
-  if (key === " ") { event.preventDefault(); return doClash(); }
-  if (key === "u") { const err = undoLast(duel); return err ? toast(err) : render(); }
-  if (["1", "2", "3", "4", "5"].includes(key)) {
-    const card = duel.hand[Number(key) - 1];
-    if (card) pickCard(card.id);
+function tryPlay(handIndex, lane) {
+  const result = playCard(state, handIndex, lane);
+  if (!result.ok) {
+    state.log = `Cannot play that: ${result.why}.`;
+    render();
     return;
   }
-  const laneKeys = { q: 0, w: 1, e: 2 };
-  if (key in laneKeys) playToLane(laneKeys[key]);
-});
-
-// ---- screenshot staging (?shot=cover|title|victory|defeat) ---------------
-function stageShot(name) {
-  if (name === "title") { ui.screen = "title"; return render(); }
-  // A mid-duel cover: rival intent face-up, two answers already played,
-  // a glowing counter in hand, life totals and the banner all readable.
-  beginDuel({ captain: CAPTAINS[5], seed, strength: 3 }, "⚔ DUEL vs ADMIRAL GLORY");
-  duel.round = 4;
-  duel.maxEnergy = 6; duel.energy = 3;
-  duel.playerLife = 17; duel.rivalLife = 19;
-  // Re-plan the intent at round-4 budget so the cover shows a real threat.
-  for (const lane of duel.lanes) lane.theirs = [];
-  planIntent(duel);
-  duel.log[0] = "Round 4 — Admiral Glory shows the plan. Counter the red intent!";
-  const playable = duel.hand.filter((c) => c.kind === "crew").sort((a, b) => a.cost - b.cost);
-  for (const [i, card] of playable.slice(0, 2).entries()) {
-    duel.energy += card.cost;
-    playCrew(duel, card.id, i === 0 ? 0 : 2);
-  }
-  duel.energy = 3;
-  drawCards(duel, 2); // full five-card hand for the cover
-  if (name === "victory" || name === "defeat") {
-    duel.over = name;
-    duel.playerLife = name === "victory" ? 9 : 0;
-    duel.rivalLife = name === "victory" ? 0 : 12;
-    ui.screen = "end";
-  }
+  if (result.kind === "trick") playTrick();
+  else playPlace(result.counters);
+  if (state.phase !== "play") { setTimeout(afterClash, 500); }
   render();
 }
 
+app.addEventListener("click", (event) => {
+  startDeepDrone();
+  const draftEl = event.target.closest("[data-draft]");
+  if (draftEl) {
+    const value = draftEl.dataset.draft;
+    takeDraftPick(value === "relic" ? "relic" : Number(value));
+    return;
+  }
+  const puzzleEl = event.target.closest("[data-puzzle]");
+  if (puzzleEl) {
+    const puzzle = PUZZLES[Number(puzzleEl.dataset.puzzle)];
+    run = { mode: "puzzles", courtIndex: puzzle.court, playerLife: puzzle.playerLife, relics: [], bonusCards: [], draftLeft: 0 };
+    state = newDuel({ mode: "puzzles", courtIndex: puzzle.court, seed: puzzle.seed, playerLife: puzzle.playerLife });
+    state.log = `${puzzle.name} — ${puzzle.twist}`;
+    ui.screen = "table";
+    playDeal();
+    render();
+    return;
+  }
+  const actionEl = event.target.closest("[data-action]");
+  if (actionEl) {
+    const action = actionEl.dataset.action;
+    if (action === "help") { ui.help = !ui.help; render(); }
+    else if (action === "mute") { ui.muted = toggleMute(); render(); }
+    else if (action === "title") { ui.screen = "title"; ui.help = false; render(); }
+    else if (action === "clash") doClash();
+    else if (action === "undo") { if (undoPlacement(state)) playDeal(); render(); }
+    else if (action === "retry") startDuel(run.mode, run.courtIndex, run.mode === "puzzles" ? run.playerLife : 20);
+    else if (["duel", "campaign", "draft", "puzzles"].includes(action)) startMode(action);
+    return;
+  }
+  if (ui.screen !== "table" || ui.help) return;
+  const handEl = event.target.closest("[data-hand]");
+  if (handEl) {
+    const index = Number(handEl.dataset.hand);
+    const card = cardById(state.hand[index]);
+    // Unaimed tricks fire on a second click; units and aimed tricks
+    // wait for a lane click (or Q/W/E).
+    const aimed = card.kind === "unit" || card.effect === "shield" || card.effect === "weaken";
+    if (!aimed && state.selected === index) tryPlay(index, -1);
+    else { state.selected = state.selected === index ? -1 : index; playDeal(); render(); }
+    return;
+  }
+  const laneEl = event.target.closest("[data-lane]");
+  if (laneEl && state.selected >= 0) tryPlay(state.selected, Number(laneEl.dataset.lane));
+});
+
+document.addEventListener("keydown", (event) => {
+  const key = event.key.toLowerCase();
+  if (key === "m") { ui.muted = toggleMute(); render(); return; }
+  if (key === "r" && ui.screen !== "title") { ui.screen = "title"; ui.help = false; render(); return; }
+  if (ui.screen === "draft" || ui.screen === "victory") {
+    if (["1", "2", "3"].includes(key)) takeDraftPick(Number(key) - 1);
+    if (key === "4") takeDraftPick("relic");
+    return;
+  }
+  if (ui.screen === "title" && key === " ") { event.preventDefault(); startMode("campaign"); return; }
+  if (ui.screen !== "table") return;
+  if (key === "h") { ui.help = !ui.help; render(); }
+  else if (key === "u") { if (undoPlacement(state)) playDeal(); render(); }
+  else if (key === " ") { event.preventDefault(); doClash(); }
+  else if (["1", "2", "3", "4", "5", "6", "7"].includes(key)) {
+    const index = Number(key) - 1;
+    if (state.hand[index]) { state.selected = index; playDeal(); render(); }
+  } else if (["q", "w", "e"].includes(key) && state.selected >= 0) {
+    tryPlay(state.selected, { q: 0, w: 1, e: 2 }[key]);
+  }
+});
+
+// Screenshot staging: ?shot=cover|title|victory|defeat renders the
+// scene from the game's own state, exactly as a player would see it.
 const shot = params.get("shot");
-if (shot) stageShot(shot);
-else render();
+if (shot === "cover") {
+  run = { mode: "campaign", courtIndex: 2, playerLife: 14, relics: ["pair"], bonusCards: [], draftLeft: 0 };
+  state = stageCoverDuel();
+  ui.courtIndex = 2;
+  ui.screen = "table";
+} else if (shot === "victory") {
+  run = { mode: "campaign", courtIndex: 2, playerLife: 13, relics: ["pair", "bellows"], bonusCards: [], draftLeft: 0 };
+  const staged = stageVictory();
+  state = staged.state;
+  ui.draftPicks = staged.picks;
+  ui.draftRelic = null;
+  ui.courtIndex = 2;
+  ui.screen = "victory";
+} else if (shot === "defeat") {
+  run = { mode: "campaign", courtIndex: 4, playerLife: 0, relics: ["shield"], bonusCards: [], draftLeft: 0 };
+  state = stageDefeat();
+  ui.courtIndex = 4;
+  ui.screen = "defeat";
+} else if (shot === "title") {
+  ui.courtIndex = 2;
+  ui.screen = "title";
+}
+render();
