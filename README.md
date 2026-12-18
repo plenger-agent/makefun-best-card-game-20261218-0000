@@ -4,12 +4,12 @@
 
 # GALE & GLORY — sky-captain card duels
 
-A bright lane-duel card game against six sky captains. Every round the
-rival's whole plan is laid **face-up** as red INTENT cards across three fat
-lanes — Sky, Bloom Dock and Tide Reef — under one giant warning banner that
-names the scariest lane and the suit that counters it. You answer card by
-card, chase combos, then clash: each lane compares totals and the loser's
-captain eats the difference.
+A bright three-lane card duel against six sky captains. Every round the
+rival's whole plan is laid **face-up** as red INTENT cards across the Sky
+Lane, Bloom Dock and Tide Reef, under one giant warning banner that names
+the scariest lane and the suit that counters it. You answer card by card,
+chase combos, then clash: each lane compares totals and the losing captain
+eats the difference.
 
 ![Mid-duel: rival intent face-up, counter suit called out](screenshots/1-cover-duel.jpg)
 
@@ -25,17 +25,19 @@ captain eats the difference.
 
 - **Four suits, colour + shape:** ☀ Solar (sun) beats ✿ Bloom (flower) beats
   🌀 Gale (swirl) beats ≈ Tide (wave) beats Solar. A beating suit hits +2;
-  crew in their home lane get +1. Cards that counter the intent glow green.
+  crew in their home lane get +1. Cards that counter the intent glow green
+  with a COUNTERS! tag.
 - **Combos:** PAIR (two of a suit in a lane) +2, RUN (three consecutive
   powers) +3 and heal 2, HARBOUR FLUSH (one suit in all three lanes) +4.
 - **Tricks** fire instantly: blow away the biggest intent, bulwark a lane
-  +4, feast to heal and draw, or a golden broadside for 3 straight damage.
+  +4, feast to heal and draw, a golden broadside for 3 straight damage,
+  second wind for energy, slack tide to weaken a lane.
 - **Readable rivals:** the piler stacks one lane, the pair-hunter matches
   suits, the counter answers your favourite suit, the spreader goes wide,
   the telegraph saves one enormous play, Admiral Glory just plays the best
   answer. Energy grows 3 → 8; undo is free until you clash.
 
-52 original cards, synthesised WebAudio (deal, snap, clash, fanfare), no
+38 original cards, synthesised WebAudio (deal, snap, clash, fanfare), no
 network, no external assets — plain HTML/CSS/ES modules.
 
 ## Controls
@@ -64,7 +66,7 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # build the dossier
   writes `dossier.json` with the vendored make.fun library.
 - `serve.ts` — tiny static server for local play.
 - `game/index.html`, `game/style.css` — the sky-harbour table and its styling.
-- `game/src/deck.js` — four suits, the wheel, 52 cards, six captains, lanes.
+- `game/src/deck.js` — four suits, the wheel, 38 cards, six captains, lanes.
 - `game/src/duel-rules.js` — rounds, energy, lane power, combos, tricks, clash.
 - `game/src/rival-ai.js` — face-up intent planning per captain temperament.
 - `game/src/campaign-map.js` — twelve islands, draft offers, puzzle duels.

@@ -1,124 +1,106 @@
-// deck.js — the four sky suits, all 48 cards, the six captains and the three lanes.
-// Suits are told apart by colour AND shape: sun, flower, swirl, wave.
-// The wheel runs Solar > Bloom > Gale > Tide > Solar; a beating suit hits for +2.
+// deck.js — the four suits, the counter wheel, every card, the captains.
+// One clear job: static game data. No state, no DOM.
 
 export const SUITS = {
-  solar: { key: 'solar', label: 'SOLAR', shape: 'sun', colour: '#ff8a00', beats: 'bloom' },
-  bloom: { key: 'bloom', label: 'BLOOM', shape: 'flower', colour: '#ef476f', beats: 'gale' },
-  gale: { key: 'gale', label: 'GALE', shape: 'swirl', colour: '#06b6a4', beats: 'tide' },
-  tide: { key: 'tide', label: 'TIDE', shape: 'wave', colour: '#118ab2', beats: 'solar' },
+  solar: { key: "solar", name: "Solar", glyph: "☀", colour: "#f59e0b", deep: "#92400e", beats: "bloom" },
+  bloom: { key: "bloom", name: "Bloom", glyph: "✿", colour: "#22c55e", deep: "#14532d", beats: "gale" },
+  gale: { key: "gale", name: "Gale", glyph: "🌀", colour: "#0ea5e9", deep: "#0c4a6e", beats: "tide" },
+  tide: { key: "tide", name: "Tide", glyph: "≈", colour: "#6366f1", deep: "#312e81", beats: "solar" },
 };
 export const SUIT_KEYS = Object.keys(SUITS);
 
-export function suitBeats(attackerSuit, defenderSuit) {
-  return SUITS[attackerSuit]?.beats === defenderSuit;
+// Which suit answers a given suit? Walk the wheel backwards.
+export function counterOf(suitKey) {
+  return SUIT_KEYS.find((k) => SUITS[k].beats === suitKey);
 }
-export function counterSuitFor(suit) {
-  return SUIT_KEYS.find((key) => SUITS[key].beats === suit);
+export function beatsSuit(a, b) {
+  return SUITS[a].beats === b;
 }
-
-// Twelve crew per suit: cheap skirmishers up to sky-whales. Power is the big
-// numeral; cost is the gold orb. A few carry a trick instead of a body.
-const CREW_NAMES = {
-  solar: ['Sun Pup', 'Ember Kite', 'Dawn Herald', 'Brass Roc', 'Noon Lancer', 'Helio Monk',
-    'Flare Dancer', 'Cinder Admiral', 'Daybreak Fox', 'Solar Galleon', 'Zenith Titan', 'First Sunrise'],
-  bloom: ['Petal Scout', 'Thorn Sprite', 'Pollen Bard', 'Vine Duelist', 'Orchid Witch', 'Bramble Bear',
-    'Rose Captain', 'Lotus Oracle', 'Thistle Knight', 'Garden Leviathan', 'Bloom Empress', 'World-Tree Heart'],
-  gale: ['Breeze Imp', 'Kite Runner', 'Whistle Thief', 'Cyclone Cub', 'Zephyr Archer', 'Storm Juggler',
-    'Gale Corsair', 'Tempest Owl', 'Hurricane Duke', 'Sky Serpent', 'Monsoon Queen', 'The Last Hurricane'],
-  tide: ['Bubble Page', 'Reef Runner', 'Mist Fisher', 'Wave Squire', 'Coral Bard', 'Undertow Nun',
-    'Tide Caller', 'Abyss Lantern', 'Maelstrom Cook', 'Pearl Leviathan', 'Moon-Tide Saint', 'The Deep Itself'],
-};
-const CREW_STATS = [
-  { cost: 1, power: 2 }, { cost: 1, power: 3 }, { cost: 2, power: 3 }, { cost: 2, power: 4 },
-  { cost: 3, power: 5 }, { cost: 3, power: 6 }, { cost: 4, power: 7 }, { cost: 4, power: 8 },
-  { cost: 5, power: 9 }, { cost: 6, power: 11 }, { cost: 7, power: 13 }, { cost: 8, power: 16 },
-];
-
-export const ALL_CARDS = SUIT_KEYS.flatMap((suit) =>
-  CREW_NAMES[suit].map((name, index) => ({
-    id: `${suit}-${index + 1}`,
-    name,
-    suit,
-    cost: CREW_STATS[index].cost,
-    power: CREW_STATS[index].power,
-    trick: null,
-    blurb: `${SUITS[suit].label} crew of the sky-harbour.`,
-  })),
-);
-
-// Four one-shot tricks, one per suit, shuffled into every deck.
-export const TRICK_CARDS = [
-  { id: 'trick-squall', name: 'Sudden Squall', suit: 'gale', cost: 2, power: 0, trick: 'burn',
-    blurb: 'Blow away the rival’s strongest intent card.' },
-  { id: 'trick-bulwark', name: 'Harbour Bulwark', suit: 'tide', cost: 2, power: 0, trick: 'shield',
-    blurb: 'Your weakest lane gains +4 this clash.' },
-  { id: 'trick-feast', name: 'Captain’s Feast', suit: 'bloom', cost: 2, power: 0, trick: 'heal',
-    blurb: 'Heal 4 life and draw a card.' },
-  { id: 'trick-broadside', name: 'Golden Broadside', suit: 'solar', cost: 3, power: 0, trick: 'blast',
-    blurb: 'Deal 3 damage straight to the rival captain.' },
-];
-export const CARD_BY_ID = new Map([...ALL_CARDS, ...TRICK_CARDS].map((card) => [card.id, card]));
-export const TOTAL_CARD_COUNT = ALL_CARDS.length + TRICK_CARDS.length;
 
 export const LANES = [
-  { key: 'sky', name: '☀ SKY LANE', homeSuit: 'solar', keyHint: 'Q' },
-  { key: 'bloom', name: '✿ BLOOM DOCK', homeSuit: 'bloom', keyHint: 'W' },
-  { key: 'tide', name: '≈ TIDE REEF', homeSuit: 'tide', keyHint: 'E' },
+  { key: "sky", name: "SKY LANE", home: "gale", icon: "🌀", tint: "#e0f2fe" },
+  { key: "bloom", name: "BLOOM DOCK", home: "bloom", icon: "✿", tint: "#dcfce7" },
+  { key: "tide", name: "TIDE REEF", home: "tide", icon: "≈", tint: "#e0e7ff" },
 ];
 
-// Six captains sail the campaign; each favours a suit and a temperament the
-// rival planner reads (see rival-ai.js).
+// Crew: [name, suit, power, cost, flavour]. Power is the big readable number.
+const CREW = [
+  ["Sun Herald", "solar", 5, 3, "Dawn breaks on your side."],
+  ["Ember Cook", "solar", 3, 2, "Soup first, glory second."],
+  ["Lantern Boy", "solar", 2, 1, "Small light, long shadow."],
+  ["Solar Admiral", "solar", 7, 5, "The noon itself salutes."],
+  ["Cinder Fox", "solar", 4, 3, "Warm paws, quick bite."],
+  ["Dawn Archer", "solar", 4, 2, "Shoots the first light."],
+  ["Amber Bard", "solar", 3, 1, "Every song is a sunrise."],
+  ["Helio Knight", "solar", 6, 4, "Armour polished at dawn."],
+  ["Petal Medic", "bloom", 3, 2, "Bandages smell of roses."],
+  ["Vine Wrestler", "bloom", 5, 3, "The dock itself grapples."],
+  ["Seed Sprite", "bloom", 2, 1, "Grows where it lands."],
+  ["Bloom Matriarch", "bloom", 7, 5, "A garden with opinions."],
+  ["Moss Sailor", "bloom", 4, 2, "Soft steps, hard shove."],
+  ["Thorn Duelist", "bloom", 5, 4, "Every parry blooms red."],
+  ["Pollen Piper", "bloom", 3, 1, "Bees follow the tune."],
+  ["Orchard Giant", "bloom", 6, 4, "Shakes whole trees loose."],
+  ["Gale Runner", "gale", 4, 2, "Faster than the weather."],
+  ["Storm Kite", "gale", 3, 1, "Tugs the whole sky."],
+  ["Cyclone Cook", "gale", 5, 3, "Dinner, airborne."],
+  ["Gale Sovereign", "gale", 7, 5, "The wind takes orders."],
+  ["Breeze Thief", "gale", 3, 2, "Steals hats and rounds."],
+  ["Sky Cartographer", "gale", 4, 3, "Maps moving weather."],
+  ["Gust Twins", "gale", 5, 4, "Two winds, one grudge."],
+  ["Zephyr Monk", "gale", 2, 1, "Breathes in, wins out."],
+  ["Tide Caller", "tide", 5, 3, "The reef answers back."],
+  ["Foam Dancer", "tide", 3, 1, "Never where you splash."],
+  ["Reef Warden", "tide", 6, 4, "Coral does the guarding."],
+  ["Tide Leviathan", "tide", 7, 5, "Harbour bells ring twice."],
+  ["Brine Alchemist", "tide", 4, 2, "Turns salt into plans."],
+  ["Wave Shepherd", "tide", 4, 3, "Herds the whole bay."],
+  ["Pearl Diver", "tide", 3, 2, "Down for treasure, up for war."],
+  ["Undertow Imp", "tide", 2, 1, "Small pull, big trouble."],
+];
+
+// Tricks fire the moment you play them; they never sit in a lane.
+export const TRICKS = [
+  { name: "Crosswind", suit: "gale", cost: 2, effect: "blow", text: "Blow away the biggest rival intent card." },
+  { name: "Harbour Bulwark", suit: "tide", cost: 2, effect: "bulwark", text: "+4 shield to your weakest lane this clash." },
+  { name: "Captain's Feast", suit: "bloom", cost: 2, effect: "feast", text: "Heal 3 life and draw a card." },
+  { name: "Golden Broadside", suit: "solar", cost: 3, effect: "broadside", text: "3 damage straight to the rival captain." },
+  { name: "Second Wind", suit: "gale", cost: 1, effect: "wind", text: "Gain 2 energy this round." },
+  { name: "Slack Tide", suit: "tide", cost: 1, effect: "slack", text: "The rival's strongest lane loses 3 power." },
+];
+
+let serial = 0;
+export function makeCard([name, suit, power, cost, flavour]) {
+  return { id: ++serial, name, suit, power, cost, flavour, kind: "crew" };
+}
+export function makeTrick(t) {
+  return { id: ++serial, name: t.name, suit: t.suit, power: 0, cost: t.cost, flavour: t.text, kind: "trick", effect: t.effect };
+}
+
+// A fresh 38-card player deck: every crew once, tricks sprinkled in.
+export function buildPlayerDeck(extra = []) {
+  const cards = CREW.map(makeCard);
+  for (const t of TRICKS) cards.push(makeTrick(t));
+  for (const name of extra) {
+    const row = CREW.find((c) => c[0] === name);
+    if (row) cards.push(makeCard(row));
+  }
+  return cards;
+}
+export function crewPool() {
+  return CREW.map(makeCard);
+}
+export function randomCrew(rng) {
+  return makeCard(CREW[Math.floor(rng() * CREW.length)]);
+}
+
+// Six captains, each with a temperament the intent planner obeys —
+// readable rivals you can plan against, not dice in a hat.
 export const CAPTAINS = [
-  { id: 'pip', name: 'CAPTAIN PIP', role: 'Kite-thief of Gullrock', face: 'P', colour: '#06b6a4',
-    suit: 'gale', temper: 'piler', life: 16, blurb: 'Piles every card into one lane. Block the pile!' },
-  { id: 'marisol', name: 'MARISOL VANE', role: 'Orchid duelist', face: 'M', colour: '#ef476f',
-    suit: 'bloom', temper: 'pair-hunter', life: 18, blurb: 'Hunts pairs. Break her matching suits.' },
-  { id: 'brannock', name: 'BRANNOCK HALE', role: 'Admiral of the Noon Fleet', face: 'B', colour: '#ff8a00',
-    suit: 'solar', temper: 'counter', life: 20, blurb: 'Counters the suit you leaned on last round.' },
-  { id: 'sister-mist', name: 'SISTER MIST', role: 'Nun of the undertow', face: 'S', colour: '#118ab2',
-    suit: 'tide', temper: 'spreader', life: 21, blurb: 'Spreads thin everywhere. Punish one lane hard.' },
-  { id: 'duke-cyclone', name: 'DUKE CYCLONE', role: 'The hurricane with a hat', face: 'D', colour: '#7b2cbf',
-    suit: 'gale', temper: 'telegraph', life: 23, blurb: 'Telegraphs one enormous play. Save a counter.' },
-  { id: 'glory', name: 'ADMIRAL GLORY', role: 'Keeper of the golden harbour', face: '★', colour: '#e63946',
-    suit: 'solar', temper: 'adaptive', life: 26, blurb: 'Reads your hand and answers it. No mercy.' },
+  { name: "Captain Pella", title: "The Piler", style: "piler", life: 22, hue: "#dc2626", face: "🧕", blurb: "Stacks one lane to the sky. Answer that lane or eat it." },
+  { name: "Captain Bram", title: "The Pair-Hunter", style: "pair", life: 24, hue: "#7c3aed", face: "🧔", blurb: "Matches suits for PAIR bonuses. Break his pairs." },
+  { name: "Captain Sef", title: "The Counter", style: "counter", life: 24, hue: "#0891b2", face: "🦊", blurb: "Answers your favourite suit. Vary your hand." },
+  { name: "Captain Wren", title: "The Spreader", style: "spread", life: 26, hue: "#16a34a", face: "👩‍✈️", blurb: "Goes wide on all three lanes. Win two, concede one." },
+  { name: "Captain Odo", title: "The Telegraph", style: "telegraph", life: 26, hue: "#b45309", face: "🎩", blurb: "Quiet rounds, then one enormous play. Save a Crosswind." },
+  { name: "Admiral Glory", title: "The Best Answer", style: "admiral", life: 30, hue: "#be123c", face: "👑", blurb: "Plays the strongest reply every round. No free lanes." },
 ];
-
-// A starter deck leans on every suit so the wheel always matters.
-export function starterDeckIds() {
-  const ids = [];
-  for (const suit of SUIT_KEYS) {
-    ids.push(`${suit}-1`, `${suit}-2`, `${suit}-3`, `${suit}-4`, `${suit}-5`, `${suit}-6`, `${suit}-8`);
-  }
-  ids.push(...TRICK_CARDS.map((card) => card.id));
-  return ids;
-}
-
-export function rivalDeckIds(captain, strength) {
-  const ids = [];
-  const top = Math.min(12, 6 + strength);
-  for (let rank = 1; rank <= top; rank += 1) ids.push(`${captain.suit}-${rank}`);
-  for (const suit of SUIT_KEYS) {
-    if (suit === captain.suit) continue;
-    ids.push(`${suit}-2`, `${suit}-4`, `${suit}-6`);
-  }
-  ids.push('trick-bulwark', 'trick-feast');
-  return ids;
-}
-
-// Deterministic shuffle so ?seed= replays the same duel every time.
-export function makeRng(seed) {
-  let state = (seed >>> 0) || 1;
-  return function nextRandom() {
-    state = (state * 1664525 + 1013904223) >>> 0;
-    return state / 4294967296;
-  };
-}
-export function shuffled(ids, rng) {
-  const deck = [...ids];
-  for (let i = deck.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rng() * (i + 1));
-    [deck[i], deck[j]] = [deck[j], deck[i]];
-  }
-  return deck;
-}

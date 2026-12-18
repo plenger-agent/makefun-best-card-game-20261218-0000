@@ -1,58 +1,47 @@
-// campaign-map.js — the twelve-island voyage, draft picks and puzzle duels.
-// Progress lives in memory for the session; every island is a real duel
-// against one of the six captains at rising strength.
-import { ALL_CARDS, CAPTAINS, TRICK_CARDS, makeRng, shuffled } from './deck.js';
+// campaign-map.js — twelve islands, draft offers and puzzle duels.
+// Modes beyond the single duel, all seeded so a run can be replayed.
+import { CAPTAINS, crewPool } from "./deck.js";
+import { mulberry, shuffle } from "./duel-rules.js";
 
 export const ISLANDS = [
-  { name: 'Gullrock', icon: '🪨', captain: 0, strength: 1 },
-  { name: 'Petal Cay', icon: '🌸', captain: 1, strength: 1 },
-  { name: 'Noon Shoals', icon: '☀', captain: 2, strength: 2 },
-  { name: 'Misthaven', icon: '🌫', captain: 3, strength: 2 },
-  { name: 'Kite Reef', icon: '🪁', captain: 0, strength: 3 },
-  { name: 'Orchid Steps', icon: '🌺', captain: 1, strength: 3 },
-  { name: 'Brass Atoll', icon: '⚓', captain: 2, strength: 4 },
-  { name: 'Undertow Deep', icon: '🌊', captain: 3, strength: 4 },
-  { name: 'Cyclone Crown', icon: '🌀', captain: 4, strength: 5 },
-  { name: 'Golden Narrows', icon: '✦', captain: 5, strength: 5 },
-  { name: 'Storm Bastion', icon: '⛈', captain: 4, strength: 6 },
-  { name: 'Glory Harbour', icon: '★', captain: 5, strength: 7 },
-];
+  "Pella's Anchorage", "Bram's Pair Reef", "Sef's Mirror Cay", "Wren's Wide Shoals",
+  "Odo's Quiet Atoll", "Glory's Outer Bell", "Lantern Shoal", "Thorn Harbour",
+  "Cyclone Steps", "Pearl Deep", "The Sunken Mast", "Admiral's Crown Isle",
+].map((name, i) => ({
+  name,
+  captain: CAPTAINS[i % CAPTAINS.length],
+  strength: Math.floor(i / 2),
+  seed: 1000 + i * 137,
+}));
 
-export function islandCaptain(island) {
-  return CAPTAINS[island.captain];
+export function draftOffers(seed, count = 3) {
+  const rng = mulberry(seed);
+  return shuffle(crewPool(), rng).slice(0, count);
 }
 
-export function createCampaign() {
-  return { cleared: 0, deckBonus: [], lifeCarry: 20, wins: 0, totalScore: 0 };
-}
-
-export function islandState(campaign, index) {
-  if (index < campaign.cleared) return 'cleared';
-  if (index === campaign.cleared) return 'next';
-  return 'locked';
-}
-
-// Draft: three face-up offers, keep one. Strong cards appear as you climb.
-export function draftOffers(seed, tier = 1) {
-  const rng = makeRng(seed * 7919 + tier * 131);
-  const pool = ALL_CARDS.filter((card) => card.cost >= 2 && card.cost <= 4 + tier);
-  const picks = shuffled(pool.map((card) => card.id), rng).slice(0, 2);
-  const trick = TRICK_CARDS[Math.floor(rng() * TRICK_CARDS.length)];
-  return shuffled([...picks, trick.id], rng);
-}
-
-// Puzzles are seeded challenge duels with a twist printed up front.
 export const PUZZLES = [
-  { id: 'puzzle-pile', name: 'Break the Pile', captain: 0, strength: 3, seed: 101,
-    twist: 'Pip stacks one lane sky-high. Out-stack him or blast his captain.' },
-  { id: 'puzzle-pairs', name: 'Pair Breaker', captain: 1, strength: 4, seed: 202,
-    twist: 'Marisol’s pairs snowball. Win two lanes every round.' },
-  { id: 'puzzle-wheel', name: 'Ride the Wheel', captain: 2, strength: 4, seed: 303,
-    twist: 'Brannock counters your favourite suit. Rotate suits every round.' },
-  { id: 'puzzle-glory', name: 'Glory or Bust', captain: 5, strength: 6, seed: 404,
-    twist: 'Admiral Glory at full strength. The harbour’s hardest duel.' },
+  {
+    name: "One Lane to Rule the Reef",
+    twist: { intentBonus: 3 },
+    captain: CAPTAINS[0], playerLife: 14, seed: 4242,
+    brief: "Pella piles everything into ONE lane with +3 intent. Concede nothing: counter that lane or blow her biggest card away.",
+  },
+  {
+    name: "The Quiet Third Round",
+    twist: {},
+    captain: CAPTAINS[4], playerLife: 16, seed: 777,
+    brief: "Odo whispers for two rounds, then shouts. Bank energy-efficient answers and keep a trick for round 3.",
+  },
+  {
+    name: "Wide Water",
+    twist: { intentBonus: 2 },
+    captain: CAPTAINS[3], playerLife: 18, seed: 31337,
+    brief: "Wren spreads across all three lanes. Win two lanes big, lose one small — and chase the HARBOUR FLUSH.",
+  },
+  {
+    name: "Admiral's Exam",
+    twist: { intentBonus: 2 },
+    captain: CAPTAINS[5], playerLife: 20, seed: 9001,
+    brief: "Admiral Glory with a stronger intent. Every suit in your hand must earn its energy.",
+  },
 ];
-
-export function puzzleCaptain(puzzle) {
-  return CAPTAINS[puzzle.captain];
-}

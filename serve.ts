@@ -1,61 +1,33 @@
-// serve.ts — tiny static server for local play (Node 22, standard library).
-// `node serve.ts [--port N]` serves game/ at http://localhost:8080 and
-// refuses anything that tries to climb outside game/.
-import { createReadStream, statSync } from 'node:fs';
-import { createServer } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+// serve.ts — tiny static server so the game can be played locally.
+// Usage: node serve.ts [port]   (default 8080, serves game/)
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, join, normalize } from "node:path";
 
-const gameRoot = resolve(fileURLToPath(new URL('./game', import.meta.url)));
-const args = process.argv.slice(2);
-const portFlag = args.indexOf('--port');
-const parsedPort = portFlag === -1 ? 8080 : Number(args[portFlag + 1]);
-const port = Number.isInteger(parsedPort) && parsedPort > 0 && parsedPort < 65536 ? parsedPort : 8080;
-
-const MIME_TYPES: Record<string, string> = {
-  '.html': 'text/html; charset=utf-8',
-  '.js': 'text/javascript; charset=utf-8',
-  '.mjs': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8',
-  '.json': 'application/json; charset=utf-8',
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.svg': 'image/svg+xml',
-  '.ico': 'image/x-icon',
-  '.txt': 'text/plain; charset=utf-8',
+const port = Number(process.argv[2] || 8080);
+const gameDir = join(new URL(".", import.meta.url).pathname, "game");
+const types = {
+  ".html": "text/html; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".jpg": "image/jpeg",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
 };
 
-createServer((request, response) => {
-  const url = new URL(request.url ?? '/', 'http://localhost');
-  let pathname: string;
+createServer(async (req, res) => {
+  const url = new URL(req.url || "/", "http://localhost");
+  const rel = normalize(url.pathname === "/" ? "index.html" : url.pathname.slice(1));
+  if (rel.startsWith("..")) {
+    res.writeHead(403).end("forbidden");
+    return;
+  }
   try {
-    pathname = decodeURIComponent(url.pathname);
+    const body = await readFile(join(gameDir, rel));
+    res.writeHead(200, { "content-type": types[extname(rel)] || "application/octet-stream" });
+    res.end(body);
   } catch {
-    response.writeHead(400).end('bad request');
-    return;
+    res.writeHead(404).end("not found");
   }
-  if (pathname.endsWith('/')) pathname += 'index.html';
-  const filePath = resolve(join(gameRoot, normalize(pathname)));
-  if (filePath !== gameRoot && !filePath.startsWith(gameRoot + sep)) {
-    response.writeHead(403).end('forbidden');
-    return;
-  }
-  let size: number;
-  try {
-    const stats = statSync(filePath);
-    if (!stats.isFile()) throw new Error('not a file');
-    size = stats.size;
-  } catch {
-    response.writeHead(404).end('not found');
-    return;
-  }
-  response.writeHead(200, {
-    'content-type': MIME_TYPES[extname(filePath).toLowerCase()] ?? 'application/octet-stream',
-    'content-length': size,
-    'cache-control': 'no-store',
-  });
-  createReadStream(filePath).pipe(response);
-}).listen(port, '127.0.0.1', () => {
-  console.log(`GALE & GLORY is on http://localhost:${port}`);
-});
+}).listen(port, () => console.log(`GALE & GLORY at http://localhost:${port}`));
